@@ -91,7 +91,7 @@ test_vectors = [
     (0, 0),
 ]
 
-print("1. Running Quadrant Spot Tests (Multicycle CORDIC, ~34 cycles/op):")
+print("1. Running Quadrant Spot Tests (Lab 4 Pipelined CORDIC, II=1, Latency=34 cycles):")
 print("-" * 80)
 for y, x in test_vectors:
     u.wr32(CSR_Y_ADDR, y & 0xFFFFFFFF)
@@ -157,7 +157,7 @@ fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
 # Верхний график: Наложение вычислений FPGA и модели
 ax1.plot(y_arr, hw_atan_arr, 'b-', linewidth=2, label="FPGA Hardware (UDM)")
 ax1.plot(y_arr, exp_atan_arr, 'r--', linewidth=1.5, label="Teacher's Model (10-atan2_cordic.py)")
-ax1.set_title(f"CORDIC atan2(y, x={FIXED_X}): FPGA Hardware vs Python Reference Model", fontsize=12)
+ax1.set_title(f"Lab 4 Pipelined CORDIC atan2(y, x={FIXED_X}): FPGA Hardware vs Python Model", fontsize=12)
 ax1.set_ylabel("Angle (Q3.29 integer)", fontsize=10)
 ax1.grid(True, linestyle="--", alpha=0.6)
 ax1.legend(loc="upper left")

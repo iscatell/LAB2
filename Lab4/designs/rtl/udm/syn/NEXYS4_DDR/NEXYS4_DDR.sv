@@ -136,7 +136,7 @@ assign udm_bus.ack = udm_bus.req;   // bus always ready to accept request
 logic udm_csr_resp, udm_testmem_resp;
 logic [31:0] udm_csr_rdata;
 
-// CSR instantiation for CORDIC atan2 multicycle
+// CSR instantiation for CORDIC atan2 pipelined
 logic signed [31:0] csr_y_in;
 logic signed [31:0] csr_x_in;
 logic signed [31:0] csr_angle_out;
@@ -144,16 +144,21 @@ logic               csr_start;
 logic               csr_busy;
 logic               csr_ready;
 
-// Multicycle module instantiation
-atan2_cordic_multicycle atan2_inst (
+logic signed [31:0] pipe_angle_out;
+logic               pipe_valid_out;
+logic [5:0]         pipe_inflight_cnt;
+
+assign csr_busy = (pipe_inflight_cnt != 6'd0) || csr_start;
+
+// Pipelined module instantiation (34 stages, II = 1 cycle)
+atan2_cordic_pipelined atan2_inst (
     .clk_i   (clk_gen),
     .rst_i   (srst),
-    .start_i (csr_start),
+    .valid_i (csr_start),
     .y_bi    (csr_y_in),
     .x_bi    (csr_x_in),
-    .angle_bo(csr_angle_out),
-    .busy_bo (csr_busy),
-    .ready_bo(csr_ready)
+    .angle_bo(pipe_angle_out),
+    .valid_bo(pipe_valid_out)
 );
 
 // bus request
@@ -165,15 +170,31 @@ always @(posedge clk_gen)
     
     if (srst)
         begin
-        LED       <= 16'hffff;
-        csr_y_in  <= 32'sd0;
-        csr_x_in  <= 32'sd0;
-        csr_start <= 1'b0;
+        LED               <= 16'hffff;
+        csr_y_in          <= 32'sd0;
+        csr_x_in          <= 32'sd0;
+        csr_angle_out     <= 32'sd0;
+        csr_start         <= 1'b0;
+        csr_ready         <= 1'b0;
+        pipe_inflight_cnt <= 6'd0;
         end
     
     else
         begin
-        
+        // Track active transactions in pipeline
+        case ({csr_start, pipe_valid_out})
+            2'b10:   pipe_inflight_cnt <= pipe_inflight_cnt + 6'd1;
+            2'b01:   pipe_inflight_cnt <= pipe_inflight_cnt - 6'd1;
+            default: pipe_inflight_cnt <= pipe_inflight_cnt;
+        endcase
+
+        // Latch result whenever pipeline outputs a valid sample
+        if (pipe_valid_out)
+            begin
+            csr_angle_out <= pipe_angle_out;
+            csr_ready     <= 1'b1;
+            end
+
         if (udm_bus.req && udm_bus.ack)
             begin
             
@@ -182,7 +203,11 @@ always @(posedge clk_gen)
                 if (udm_bus.addr == CSR_LED_ADDR)   LED <= udm_bus.wdata;
                 if (udm_bus.addr == CSR_Y_ADDR)     csr_y_in <= udm_bus.wdata;
                 if (udm_bus.addr == CSR_X_ADDR)     csr_x_in <= udm_bus.wdata;
-                if (udm_bus.addr == CSR_START_ADDR) csr_start <= udm_bus.wdata[0];
+                if (udm_bus.addr == CSR_START_ADDR)
+                    begin
+                    csr_start <= udm_bus.wdata[0];
+                    if (udm_bus.wdata[0]) csr_ready <= 1'b0;
+                    end
                 end
             
             else                // reading
