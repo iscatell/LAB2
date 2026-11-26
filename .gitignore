@@ -3,6 +3,8 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.cpython-*.pyc
+.venv/
+venv/
 
 # Vivado / EDA
 *.jou
@@ -19,3 +21,9 @@ hd_visual/
 *.ip_user_files/
 *.hw/
 *.cache/
+
+# Local reference materials (outside lab folders)
+/activecore-master/
+/Презентации/
+/udm_lab_manual.pdf
+/var1-pattern_matcher_quantity.py
